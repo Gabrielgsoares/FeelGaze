@@ -1,47 +1,92 @@
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+  <title>FeelGaze</title>
   <style>
-    body {
+    html, body {
       margin: 0;
-      background: transparent;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
+      background: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      user-select: none;
     }
+
+    /* Aviso fixo: clique ligado/desligado */
     #status {
-      position: absolute;
-      top: 5px;
-      left: 10px;
-      font-family: Arial, sans-serif;
-      font-size: 14px;
-      color: black;
-      background-color: rgba(255, 255, 255, 0.7);
-      padding: 5px 10px;
-      border-radius: 5px;
+      position: fixed;
+      top: 44px;
+      left: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(25, 28, 36, 0.82);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+      transition: transform 0.2s ease, background 0.2s ease, opacity 0.2s ease;
     }
+    #status .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #8a8f9c;
+    }
+    #status.on .dot { background: #3ad07a; }
+    #status.warn .dot { background: #ffb020; }
+    #status.pulse { transform: scale(1.12); }
+
+    /* Anel do clique por fixação, em volta do cursor */
+    .ring {
+      position: fixed;
+      width: 64px;
+      height: 64px;
+      margin: -32px 0 0 -32px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    .ring.visible { opacity: 1; }
+    .ring circle { fill: none; stroke-width: 6; }
+    .ring .track { stroke: rgba(0, 0, 0, 0.25); }
+    .ring .bg { fill: rgba(25, 28, 36, 0.82); stroke: none; }
+    .ring .bar { stroke: #2f8cff; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
+    #cursor-ring.flash .bar { stroke: #3ad07a; }
+
+    /* Anel maior no canto superior direito: abrir os ajustes */
+    #menu-ring {
+      width: 96px;
+      height: 96px;
+      margin: 0;
+      top: 40px;
+      right: 24px;
+    }
+    #menu-ring text { fill: #fff; font-size: 13px; font-weight: 600; text-anchor: middle; }
+
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <div id="status">Carregando...</div>
-  <script>
-    const fs = require('fs');
-    const path = require('path');
+  <div id="status" class="hidden"><span class="dot"></span><span id="status-text">Carregando...</span></div>
 
-    const statusEl = document.getElementById('status');
-    const filePath = path.join(__dirname, '..', 'settings', 'click_state.json');
+  <svg id="cursor-ring" class="ring" viewBox="0 0 64 64">
+    <circle class="track" cx="32" cy="32" r="26" />
+    <circle class="bar" cx="32" cy="32" r="26" />
+  </svg>
 
-    function updateStatus() {
-      fs.readFile(filePath, 'utf8', (err, data) => {
-        if (err) return;
-        try {
-          const obj = JSON.parse(data);
-          statusEl.innerText = obj.click_enabled ? 'Clique ATIVADO' : 'Clique DESATIVADO';
-        } catch {}
-      });
-    }
+  <svg id="menu-ring" class="ring" viewBox="0 0 96 96">
+    <circle class="bg" cx="48" cy="48" r="44" />
+    <circle class="track" cx="48" cy="48" r="38" />
+    <circle class="bar" cx="48" cy="48" r="38" />
+    <text x="48" y="53">Ajustes</text>
+  </svg>
 
-    updateStatus();
-    setInterval(updateStatus, 300);
-  </script>
+  <script src="renderer.js"></script>
 </body>
 </html>

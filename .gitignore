@@ -43,3 +43,7 @@ Thumbs.db
 # ===== Editores =====
 .vscode/
 .idea/
+
+# ===== Calibração (cada pessoa e cada tela têm a sua) =====
+settings/calibration.json
+settings/*.tmp
