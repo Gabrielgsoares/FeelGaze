@@ -1,44 +1,45 @@
-# Ignore ambiente virtual Python
+# ===== Python =====
+# Ambientes virtuais
 .venv/
 venv/
-ENV/
 env/
+ENV/
 
-# Ignore arquivos gerados pelo Python
+# Arquivos gerados automaticamente pelo Python
 __pycache__/
 *.py[cod]
-*.pyo
-*.pyd
 *.so
 
-# Arquivos de cache ou log
-*.log
-*.sqlite3
-*.db
-
-# Ignore arquivos de configuração locais
+# ===== Configurações do usuário =====
+# Cada pessoa tem suas próprias preferências; elas não vão para o GitHub
+settings/config.json
+settings/click_state.json
 *.env
-*.local
-config.json
+.env*
 
-# Ignore pastas do sistema operacional
-.DS_Store
-Thumbs.db
+# ===== Node.js / Electron (overlay) =====
+node_modules/
+npm-debug.log*
+dist/
+build/
+out/
+**/Electron.app/
+**/electron.exe
 
-# Ignore configurações do VSCode ou IDEs
-.vscode/
-.idea/
+# ===== Empacotamento (PyInstaller, py2app) =====
+*.spec
+*.app/
 
-# Ignore arquivos temporários
+# ===== Logs e arquivos temporários =====
+*.log
 *.bak
 *.swp
 *.tmp
 
-# Ignore pastas do Electron/Node.js
-node_modules/
-dist/
-build/
+# ===== Sistema operacional =====
+.DS_Store
+Thumbs.db
 
-# Ignore Electron binários grandes
-**/Electron.app/
-**/electron.exe
+# ===== Editores =====
+.vscode/
+.idea/
