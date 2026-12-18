@@ -4,7 +4,7 @@
 
 **Control your computer with your eyes and mouth, no hands needed.**
 
-FeelGaze is assistive technology for people with severe motor impairments. It only needs the computer's webcam: eye movement moves the cursor, and opening your mouth turns clicking on or off.
+FeelGaze is assistive technology for people with severe motor impairments. It only needs the computer's webcam: your gaze moves the cursor, and opening your mouth turns clicking on or off.
 
 > Created as an undergraduate thesis (TCC) project and presented at FEMIC. Still in testing.
 
@@ -12,68 +12,69 @@ FeelGaze is assistive technology for people with severe motor impairments. It on
 
 ## How it works
 
+1. **Calibration**: the first time, FeelGaze shows 9 dots on the screen, one at a time. You look at each dot and the program learns how your eyes move. It takes about 20 seconds.
+2. **Cursor**: from then on, the cursor goes where you look.
+3. **Click**: open your mouth briefly to turn clicking on. With clicking on, a blue ring appears around the cursor when you hold your gaze still; when the ring fills, FeelGaze clicks.
+
 | What the user does | What happens |
 |---|---|
-| Move your eyes | The mouse cursor follows |
-| Open your mouth | Turns automatic clicking on or off |
-| Hold your gaze on one spot | After the dwell time, FeelGaze clicks there |
-| Look at the top-right corner for 3 seconds | Opens the settings window (with clicking on) |
-| Press `q` in the camera window | Quits the program |
+| Look at a spot on the screen | The cursor goes there |
+| Open your mouth (for half a second) | Turns clicking on or off (with a sound) |
+| Hold your gaze still | The ring fills and FeelGaze clicks there |
+| Blink | The cursor stays put |
+| Look at the top-right corner (with clicking on) | Opens the settings window |
 
-A small label in the corner of the screen shows whether clicking is **ON** or **OFF**.
+A label in the corner of the screen shows whether clicking is **ON** or **OFF**, and warns when your face is not visible to the camera.
 
-In the settings window you can change:
+### Modes: eyes or head
 
-- **Sensitivity**: how far the cursor moves for each eye movement.
-- **Dwell time**: how long you need to look at a spot before it is clicked.
+- **Eyes** (default): the cursor follows your gaze. It measures the iris position relative to the eye corners, so moving your head sideways does not move the cursor.
+- **Head**: the cursor follows where your nose points. More stable, good for people who can move their head a little.
 
-Preferences are saved in `settings/config.json`.
+Each mode has its own calibration.
+
+### Keys (with the camera window focused)
+
+| Key | What it does |
+|---|---|
+| `Q` or `Esc` | Quits FeelGaze |
+| `C` | Calibrates again |
+| `Space` | Pauses or resumes cursor control |
+
+The keys are for a caregiver. A person using only their eyes can do everything from the settings window, including recalibrating and quitting.
+
+### Settings window
+
+Large buttons, designed to be clicked with your eyes: eyes or head mode, dwell time, click tolerance, cursor smoothness, mouth sensitivity, sounds, **Calibrate again** and **Quit FeelGaze**.
+
+Preferences are saved in `settings/config.json` and the calibration in `settings/calibration.json`.
 
 ## Technologies
 
 - **Python**: core logic
-- **MediaPipe Face Mesh**: finds the face, eyes and mouth in the camera image
-- **OpenCV**: reads the webcam
+- **MediaPipe Face Landmarker**: finds 478 face points, including the irises
+- **OpenCV**: reads the webcam and draws the calibration screen
 - **PyAutoGUI**: moves the cursor and clicks
-- **PyQt5**: settings window and progress indicator
-- **Electron**: on-screen label showing whether clicking is on
+- **PyQt5**: settings window
+- **Electron**: on-screen label and dwell-click ring
 
 ## Requirements
 
-- macOS (Mac only for now)
+- macOS (only tested on Mac for now)
 - Python 3.10 or newer
 - Node.js 18 or newer (for the on-screen label)
 - A webcam
 
 ## Installation
 
-1. Download the project:
-
-   ```bash
-   git clone https://github.com/Gabrielgsoares/FeelGaze.git
-   cd FeelGaze
-   ```
-
-2. Create and activate a Python virtual environment:
-
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate
-   ```
-
-3. Install the Python dependencies:
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. Install the on-screen label's dependencies (Electron):
-
-   ```bash
-   cd overlay
-   npm install
-   cd ..
-   ```
+```bash
+git clone https://github.com/Gabrielgsoares/FeelGaze.git
+cd FeelGaze
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cd overlay && npm install && cd ..
+```
 
 ## Usage
 
@@ -81,38 +82,33 @@ Preferences are saved in `settings/config.json`.
 python src/tracking.py
 ```
 
-The first time, macOS will ask for two permissions for Terminal (or whichever app you use to run the code). Allow both in **System Settings → Privacy & Security**:
+The first time, macOS asks for two permissions for Terminal (or whichever app you run the code from). Allow both in **System Settings → Privacy & Security**:
 
 - **Camera**: to see your face.
-- **Accessibility**: to move the cursor and click.
+- **Accessibility**: to move the cursor and click. FeelGaze warns in the Terminal if it is missing.
 
-## Project structure
+Tips: light facing you (no window behind you), sit about 50 cm from the screen, and recalibrate if you change position a lot.
 
+## Tests
+
+The tests check FeelGaze's logic (calibration, cursor filter, clicking, settings) without a camera:
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
 ```
-FeelGaze/
-├── src/
-│   ├── tracking.py          # Main program: camera, eyes, mouth and clicking
-│   ├── settings_window.py   # Settings window (sensitivity and dwell time)
-│   └── menu_indicator.py    # Progress ring shown while opening settings
-├── overlay/                 # On-screen "click ON/OFF" label (Electron)
-│   ├── main.js
-│   ├── index.html
-│   └── package.json
-├── settings/                # User preferences (created when you use the program)
-├── requirements.txt         # Python dependencies
-├── README.md                # This file (English)
-└── README.pt-BR.md          # Portuguese version
-```
+
+They also run automatically on GitHub for every pull request.
 
 ## Known limitations
 
-- The cursor follows the eye's position in the camera image, so head movement also moves the cursor. A calibration step is planned.
-- There is no Mac `.app` yet: packaging runs into MediaPipe limitations. For now, FeelGaze runs directly with Python.
-- Only tested on macOS.
+- Accuracy depends on the webcam and lighting. With a regular webcam you can hit medium and large buttons; very small icons are still hard.
+- There is no Mac `.app` yet; for now FeelGaze runs from Python.
+- Uses the main screen only.
 
 ## Roadmap
 
-- [ ] Gaze calibration
+- [x] Gaze calibration
 - [ ] Mac app (`.app`)
 - [ ] Windows support
 

@@ -4,7 +4,7 @@
 
 **Controle o computador com os olhos e a boca, sem usar as mãos.**
 
-O FeelGaze é uma tecnologia assistiva para pessoas com limitações motoras severas. Ele usa apenas a webcam do computador: o movimento dos olhos move o cursor, e abrir a boca liga ou desliga o clique.
+O FeelGaze é uma tecnologia assistiva para pessoas com limitações motoras severas. Ele usa apenas a webcam do computador: o olhar move o cursor, e abrir a boca liga ou desliga o clique.
 
 > Projeto criado como Trabalho de Conclusão de Curso (TCC) e apresentado na FEMIC. Ainda em fase de testes.
 
@@ -12,35 +12,63 @@ O FeelGaze é uma tecnologia assistiva para pessoas com limitações motoras sev
 
 ## Como funciona
 
+1. **Calibração**: na primeira vez, o FeelGaze mostra 9 pontos na tela, um de cada vez. Você olha para cada ponto e o programa aprende como seus olhos se movem. Leva uns 20 segundos.
+2. **Cursor**: depois disso, o cursor vai para onde você olha.
+3. **Clique**: abra a boca por um instante para ligar o clique. Com o clique ligado, um anel azul aparece em volta do cursor quando você para o olhar em um lugar; quando o anel completa, o FeelGaze clica.
+
 | Ação do usuário | O que acontece |
 |---|---|
-| Mover os olhos | O cursor do mouse acompanha o movimento |
-| Abrir a boca | Liga ou desliga o clique automático |
-| Parar o olhar em um ponto | Depois do tempo de fixação, o FeelGaze clica ali |
-| Olhar para o canto superior direito por 3 segundos | Abre a janela de ajustes (com o clique ligado) |
-| Apertar `q` na janela da câmera | Fecha o programa |
+| Olhar para um ponto da tela | O cursor vai para lá |
+| Abrir a boca (por meio segundo) | Liga ou desliga o clique (com som) |
+| Parar o olhar em um lugar | O anel enche e o FeelGaze clica ali |
+| Piscar | O cursor fica parado (piscar não mexe o cursor) |
+| Olhar para o canto superior direito (com o clique ligado) | Abre a janela de ajustes |
 
-Um pequeno aviso no canto da tela mostra se o clique está **ATIVADO** ou **DESATIVADO**.
+Um aviso no canto da tela mostra se o clique está **ATIVADO** ou **DESATIVADO**, e avisa quando o rosto não está aparecendo na câmera.
 
-Na janela de ajustes dá para mudar:
+### Modos: olhos ou cabeça
 
-- **Sensibilidade**: quanto o cursor anda para cada movimento dos olhos.
-- **Tempo de fixação**: quanto tempo é preciso olhar para um ponto até o clique acontecer.
+- **Olhos** (padrão): o cursor segue o olhar. Mede a posição da íris em relação aos cantos do olho, então mexer a cabeça de lado não tira o cursor do lugar.
+- **Cabeça**: o cursor segue para onde o nariz aponta. É mais estável e bom para quem consegue mexer um pouco a cabeça.
 
-As preferências ficam salvas em `settings/config.json`.
+Cada modo tem sua própria calibração.
+
+### Teclas (com a janela da câmera selecionada)
+
+| Tecla | O que faz |
+|---|---|
+| `Q` ou `Esc` | Fecha o FeelGaze |
+| `C` | Calibra de novo |
+| `Espaço` | Pausa ou retoma o controle do cursor |
+
+As teclas são para quem ajuda a pessoa usuária. Quem usa só o olhar pode fazer tudo pela janela de ajustes, inclusive calibrar de novo e encerrar o programa.
+
+### Janela de ajustes
+
+Botões grandes, pensados para clicar com o olhar:
+
+- **Olhos ou Cabeça**: como controlar o cursor.
+- **Tempo para clicar**: quanto tempo olhando parado até o clique.
+- **Tolerância do clique**: quanto o cursor pode tremer sem cancelar o clique.
+- **Suavidade do cursor**: mais suave fica mais estável, porém mais lento.
+- **Sensibilidade da boca**: quanto é preciso abrir a boca para ligar ou desligar o clique.
+- **Sons**: liga ou desliga os sons de clique.
+- **Calibrar de novo** e **Encerrar FeelGaze**.
+
+As preferências ficam em `settings/config.json` e a calibração em `settings/calibration.json`.
 
 ## Tecnologias
 
 - **Python**: lógica principal
-- **MediaPipe Face Mesh**: encontra o rosto, os olhos e a boca na imagem da câmera
-- **OpenCV**: lê a webcam
+- **MediaPipe Face Landmarker**: encontra 478 pontos do rosto, incluindo as íris
+- **OpenCV**: lê a webcam e desenha a tela de calibração
 - **PyAutoGUI**: move o cursor e clica
-- **PyQt5**: janela de ajustes e indicador de progresso
-- **Electron**: aviso na tela mostrando se o clique está ligado
+- **PyQt5**: janela de ajustes
+- **Electron**: aviso na tela e anel de progresso do clique
 
 ## Requisitos
 
-- macOS (por enquanto só funciona no Mac)
+- macOS (por enquanto só foi testado no Mac)
 - Python 3.10 ou mais novo
 - Node.js 18 ou mais novo (para o aviso na tela)
 - Uma webcam
@@ -84,35 +112,58 @@ python src/tracking.py
 Na primeira vez, o macOS vai pedir duas permissões para o Terminal (ou para o programa que você usa para rodar o código). Libere as duas em **Ajustes do Sistema → Privacidade e Segurança**:
 
 - **Câmera**: para ver o seu rosto.
-- **Acessibilidade**: para mover o cursor e clicar.
+- **Acessibilidade**: para mover o cursor e clicar. Se faltar, o FeelGaze avisa no Terminal.
+
+Dicas para funcionar melhor:
+
+- Luz de frente para o rosto (evite janela atrás de você).
+- Fique a uns 50 cm da tela, com o rosto inteiro aparecendo na câmera.
+- Se mudar muito de posição, calibre de novo (tecla `C` ou botão nos ajustes).
+
+## Testes automáticos
+
+Os testes verificam a lógica do FeelGaze (calibração, filtro do cursor, clique, ajustes) sem precisar de câmera:
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Eles também rodam sozinhos no GitHub a cada pull request.
 
 ## Estrutura do projeto
 
 ```
 FeelGaze/
 ├── src/
-│   ├── tracking.py          # Programa principal: câmera, olhos, boca e clique
-│   ├── settings_window.py   # Janela de ajustes (sensibilidade e tempo de fixação)
-│   └── menu_indicator.py    # Círculo de progresso ao abrir os ajustes
-├── overlay/                 # Aviso na tela "Clique ATIVADO/DESATIVADO" (Electron)
-│   ├── main.js
-│   ├── index.html
-│   └── package.json
-├── settings/                # Preferências do usuário (criadas ao usar o programa)
+│   ├── tracking.py          # Programa principal: junta tudo
+│   ├── face_tracker.py      # Encontra o rosto na imagem (MediaPipe)
+│   ├── face_geometry.py     # Medidas do rosto: íris, piscada, boca, nariz
+│   ├── gaze_model.py        # Calibração: transforma medidas em ponto na tela
+│   ├── calibration_ui.py    # Tela de calibração com os 9 pontos
+│   ├── filters.py           # Filtro que deixa o cursor estável
+│   ├── gestures.py          # Clique por fixação e gestos de "segurar"
+│   ├── config.py            # Preferências: padrões, limites, leitura e gravação
+│   ├── settings_window.py   # Janela de ajustes
+│   ├── overlay_client.py    # Conversa com o aviso na tela
+│   └── ui_text.py           # Escreve texto com acentos nas imagens
+├── overlay/                 # Aviso na tela e anel do clique (Electron)
+├── models/                  # Modelo do rosto do MediaPipe
+├── tests/                   # Testes automáticos
+├── settings/                # Preferências e calibração (criadas ao usar)
 ├── requirements.txt         # Dependências do Python
-├── README.md                # Versão em inglês
-└── README.pt-BR.md          # Este arquivo (português)
+└── requirements-dev.txt     # Dependências dos testes
 ```
 
 ## Limitações conhecidas
 
-- O cursor segue a posição do olho na imagem da câmera, por isso movimentos da cabeça também mexem o cursor. Uma etapa de calibração está planejada.
-- Ainda não existe um aplicativo `.app` para Mac: o empacotamento esbarra em limitações do MediaPipe. Por enquanto, o FeelGaze roda direto pelo Python.
-- Só foi testado no macOS.
+- A precisão depende da webcam e da luz. Com uma webcam comum, dá para acertar botões médios e grandes; ícones muito pequenos ainda são difíceis.
+- Ainda não existe um aplicativo `.app` para Mac. Por enquanto, o FeelGaze roda direto pelo Python.
+- Usa só a tela principal.
 
 ## Próximos passos
 
-- [ ] Calibração do olhar
+- [x] Calibração do olhar
 - [ ] Aplicativo para Mac (`.app`)
 - [ ] Suporte a Windows
 
