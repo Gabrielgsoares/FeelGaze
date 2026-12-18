@@ -9,103 +9,118 @@ import subprocess
 import sys
 
 pyautogui.FAILSAFE = False
-
-# Caminho do arquivo de configuração
+# === Constantes de Caminhos ===
 CONFIG_PATH = os.path.join("settings", "config.json")
 CLICK_STATE_PATH = os.path.join("settings", "click_state.json")
+OVERLAY_DIR = os.path.join(os.getcwd(), "overlay-electron")
 
-# Função para salvar o estado atual do clique em um arquivo
-def save_click_state(state):
+# === Parâmetros Padrão ===
+DEFAULT_SENSITIVITY = 6.0
+DEFAULT_FIXATION_TIME = 1.2
+FIXATION_DELAY = 0.3
+FIXATION_TOLERANCE = 10
+MOUTH_OPEN_THRESHOLD = 0.06
+MENU_FIXATION_DURATION = 3.0
+HISTORY_LENGTH = 10
+
+# === Funções Utilitárias ===
+
+def save_click_state(state: bool):
     try:
         with open(CLICK_STATE_PATH, 'w') as f:
             json.dump({"click_enabled": state}, f)
     except Exception as e:
         print("Erro ao salvar estado do clique:", e)
 
-# Função para carregar configurações do JSON
 def load_config():
     try:
         if os.path.exists(CONFIG_PATH):
             with open(CONFIG_PATH, 'r') as f:
-                data = json.load(f)
-                return float(data.get("sensitivity", 6.0)), float(data.get("fixation_time", 1.2))
+                config = json.load(f)
+                return float(config.get("sensitivity", DEFAULT_SENSITIVITY)), float(config.get("fixation_time", DEFAULT_FIXATION_TIME))
     except json.JSONDecodeError:
-        print("⚠️ AVISO: config.json está vazio ou inválido. Usando valores padrão.")
-    return 6.0, 1.2
+        print("⚠️ AVISO: config.json inválido. Usando valores padrão.")
+    return DEFAULT_SENSITIVITY, DEFAULT_FIXATION_TIME
 
-# Inicialização
-cam = cv2.VideoCapture(0)
-face_mesh = mp.solutions.face_mesh.FaceMesh(refine_landmarks=True)
-screen_w, screen_h = pyautogui.size()
-
-# Carrega configurações do usuário
-sensitivity, FIXATION_TIME = load_config()
-
-history_length = 10
-x_history = []
-y_history = []
-
-FIXATION_DELAY = 0.3
-FIXATION_TOLERANCE = 10
-fixation_start_time = None
-fixation_ready = False
-last_cursor_position = None
-click_enabled = False
-
-MOUTH_OPEN_THRESHOLD = 0.06
-mouth_open = False
-
-menu_fixation_start = None
-menu_progress_proc = None
-MENU_FIXATION_DURATION = 3.0
-menu_triggered = False
-menu_open = False
-menu_proc = None
-
-pyautogui.moveTo(screen_w / 2, screen_h / 2)
-
-save_click_state(click_enabled)  # Estado inicial
-
-# Inicia o overlay Electron automaticamente
-try:
-    overlay_dir = os.path.join(os.getcwd(), "overlay-electron")
-    overlay_proc = subprocess.Popen(["npm", "start"], cwd=overlay_dir)
-except Exception as e:
-    print("Erro ao iniciar overlay Electron:", e)
-
-def moving_average(values, new_value, length):
-    values.append(new_value)
-    if len(values) > length:
-        values.pop(0)
-    return np.mean(values)
+def moving_average(history, new_value, length):
+    history.append(new_value)
+    if len(history) > length:
+        history.pop(0)
+    return np.mean(history)
 
 def is_mouth_open(landmarks):
-    top_lip = landmarks[13]
-    bottom_lip = landmarks[14]
-    return abs(top_lip.y - bottom_lip.y) > MOUTH_OPEN_THRESHOLD
+    return abs(landmarks[13].y - landmarks[14].y) > MOUTH_OPEN_THRESHOLD
+
+def start_overlay():
+    try:
+        return subprocess.Popen(["npm", "start"], cwd=OVERLAY_DIR)
+    except Exception as e:
+        print("Erro ao iniciar overlay Electron:", e)
+        return None
 
 def open_settings_menu():
-    global menu_open, menu_proc
-    menu_proc = subprocess.Popen([sys.executable, "settings_window.py"])
-    menu_open = True
+    return subprocess.Popen([sys.executable, "settings_window.py"])
 
 def show_progress_indicator():
     return subprocess.Popen([sys.executable, "menu_indicator.py"])
 
-while True:
-    if menu_open and menu_proc and menu_proc.poll() is not None:
-        menu_open = False
+def draw_landmark_points(frame, landmarks, indices, color, radius=6):
+    points = []
+    for idx in indices:
+        x = int(landmarks[idx].x * frame.shape[1])
+        y = int(landmarks[idx].y * frame.shape[0])
+        points.append((x, y))
+        cv2.circle(frame, (x, y), radius, color, -1)
+    return points
 
-    _, frame = cam.read()
-    frame = cv2.flip(frame, 1)
-    rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    output = face_mesh.process(rgb_frame)
-    landmark_points = output.multi_face_landmarks
-    frame_h, frame_w, _ = frame.shape
+def draw_lines_between_points(frame, points, color=(255, 255, 255), thickness=1):
+    for i in range(len(points) - 1):
+        cv2.line(frame, points[i], points[i + 1], color, thickness)
 
-    if landmark_points:
-        landmarks = landmark_points[0].landmark
+# === Função Principal ===
 
+def main():
+    cam = cv2.VideoCapture(0)
+    face_mesh = mp.solutions.face_mesh.FaceMesh(refine_landmarks=True)
+    screen_w, screen_h = pyautogui.size()
+
+    sensitivity, fixation_time = load_config()
+
+    x_history, y_history = [], []
+    fixation_start = None
+    fixation_ready = False
+    last_cursor = None
+    click_enabled = False
+    menu_fixation_start = None
+    menu_triggered = False
+    menu_open = False
+    menu_proc = None
+    progress_proc = None
+    mouth_open = False
+
+    overlay_proc = start_overlay()
+    pyautogui.moveTo(screen_w / 2, screen_h / 2)
+    save_click_state(click_enabled)
+
+    while True:
+        if menu_open and menu_proc and menu_proc.poll() is not None:
+            menu_open = False
+
+        ret, frame = cam.read()
+        if not ret:
+            break
+
+        frame = cv2.flip(frame, 1)
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        result = face_mesh.process(rgb)
+
+        if not result.multi_face_landmarks:
+            continue
+
+        landmarks = result.multi_face_landmarks[0].landmark
+        frame_h, frame_w = frame.shape[:2]
+
+        # --- Gesto da boca ---
         if is_mouth_open(landmarks):
             if not mouth_open:
                 click_enabled = not click_enabled
@@ -114,75 +129,75 @@ while True:
         else:
             mouth_open = False
 
-        for id, landmark in enumerate(landmarks[474:478]):
-            x = int(landmark.x * frame_w)
-            y = int(landmark.y * frame_h)
-            if id == 1:
-                screen_x = screen_w / 2 + (landmark.x - 0.5) * screen_w * sensitivity
-                screen_y = screen_h / 2 + (landmark.y - 0.5) * screen_h * sensitivity
-                screen_x = moving_average(x_history, screen_x, history_length)
-                screen_y = moving_average(y_history, screen_y, history_length)
-                screen_x = min(screen_w, max(0, screen_x))
-                screen_y = min(screen_h, max(0, screen_y))
-                pyautogui.moveTo(screen_x, screen_y)
+        # --- Movimento dos olhos (olho direito: landmarks 474-477) ---
+        eye_landmark = landmarks[475]
+        screen_x = screen_w / 2 + (eye_landmark.x - 0.5) * screen_w * sensitivity
+        screen_y = screen_h / 2 + (eye_landmark.y - 0.5) * screen_h * sensitivity
+        screen_x = moving_average(x_history, screen_x, HISTORY_LENGTH)
+        screen_y = moving_average(y_history, screen_y, HISTORY_LENGTH)
+        screen_x = np.clip(screen_x, 0, screen_w)
+        screen_y = np.clip(screen_y, 0, screen_h)
+        pyautogui.moveTo(screen_x, screen_y)
 
-                ret_x = int(landmark.x * frame_w)
-                ret_y = int(landmark.y * frame_h)
+        # --- Gaze no canto superior direito para abrir menu ---
+        in_corner = screen_x > screen_w * 0.9 and screen_y < screen_h * 0.1
+        if click_enabled and in_corner and not menu_open:
+            if not menu_fixation_start and not menu_triggered:
+                menu_fixation_start = time.time()
+                progress_proc = show_progress_indicator()
+            elif time.time() - menu_fixation_start >= MENU_FIXATION_DURATION:
+                menu_triggered = True
+                if progress_proc:
+                    progress_proc.kill()
+                menu_proc = open_settings_menu()
+                menu_open = True
+                menu_fixation_start = None
+        else:
+            if menu_fixation_start or menu_triggered:
+                if progress_proc:
+                    progress_proc.kill()
+                    progress_proc = None
+                menu_fixation_start = None
+                if not in_corner:
+                    menu_triggered = False
 
-                current_pos = (screen_x, screen_y)
+        # --- Clique por fixação ---
+        current_cursor = (screen_x, screen_y)
+        if click_enabled and last_cursor:
+            distance = np.linalg.norm(np.array(current_cursor) - np.array(last_cursor))
+            if distance < FIXATION_TOLERANCE:
+                if fixation_start is None:
+                    fixation_start = time.time()
+                    fixation_ready = False
+                elif not fixation_ready and time.time() - fixation_start >= FIXATION_DELAY:
+                    fixation_ready = True
+                    fixation_start = time.time()
+                elif fixation_ready and time.time() - fixation_start >= fixation_time:
+                    pyautogui.click()
+                    fixation_start = None
+                    fixation_ready = False
+            else:
+                fixation_start = None
+                fixation_ready = False
+        last_cursor = current_cursor
 
-                in_corner = screen_x > screen_w * 0.9 and screen_y < screen_h * 0.1
+        # --- Desenho visual para depuração ---
+        eye_right = draw_landmark_points(frame, landmarks, range(474, 478), (0, 0, 255))
+        eye_left = draw_landmark_points(frame, landmarks, range(469, 473), (0, 0, 255))
+        mouth = draw_landmark_points(frame, landmarks, [13, 14], (0, 255, 0), radius=8)
+        draw_lines_between_points(frame, eye_right)
+        draw_lines_between_points(frame, eye_left)
+        if len(mouth) == 2:
+            draw_lines_between_points(frame, mouth)
 
-                if click_enabled and in_corner and not menu_open:
-                    if not menu_fixation_start and not menu_triggered:
-                        menu_fixation_start = time.time()
-                        menu_progress_proc = show_progress_indicator()
-                    elif not menu_triggered and time.time() - menu_fixation_start >= MENU_FIXATION_DURATION:
-                        menu_triggered = True
-                        if menu_progress_proc:
-                            menu_progress_proc.kill()
-                        open_settings_menu()
-                        menu_fixation_start = None
-                        menu_progress_proc = None
-                else:
-                    if menu_fixation_start or menu_triggered:
-                        menu_fixation_start = None
-                        if menu_progress_proc:
-                            menu_progress_proc.kill()
-                            menu_progress_proc = None
-                        if not in_corner:
-                            menu_triggered = False
+        cv2.imshow("FeelGaze - Eye Tracking", frame)
+        if cv2.waitKey(1) & 0xFF == ord('q'):
+            break
 
-                if click_enabled:
-                    if last_cursor_position:
-                        dist = np.linalg.norm(np.array(current_pos) - np.array(last_cursor_position))
-                        if dist < FIXATION_TOLERANCE:
-                            if fixation_start_time is None:
-                                fixation_start_time = time.time()
-                                fixation_ready = False
-                            elif not fixation_ready:
-                                if time.time() - fixation_start_time >= FIXATION_DELAY:
-                                    fixation_ready = True
-                                    fixation_start_time = time.time()
-                            elif fixation_ready:
-                                if time.time() - fixation_start_time >= FIXATION_TIME:
-                                    pyautogui.click()
-                                    fixation_start_time = None
-                                    fixation_ready = False
-                        else:
-                            fixation_start_time = None
-                            fixation_ready = False
+    cam.release()
+    if overlay_proc:
+        overlay_proc.kill()
+    cv2.destroyAllWindows()
 
-                    last_cursor_position = current_pos
-
-    cv2.imshow('FeelGaze - Eye Tracking', frame)
-    if cv2.waitKey(1) & 0xFF == ord('q'):
-        break
-
-cam.release()
-
-# Encerra o processo do overlay ao sair
-if 'overlay_proc' in locals():
-    overlay_proc.kill()
-
-cv2.destroyAllWindows()
+if __name__ == "__main__":
+    main()
