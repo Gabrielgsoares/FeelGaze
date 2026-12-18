@@ -1,8 +1,9 @@
 {
   "name": "feelgaze-overlay",
-  "version": "1.0.0",
-  "description": "Overlay do estado do clique para o projeto FeelGaze.",
+  "version": "1.1.0",
+  "description": "Aviso na tela do FeelGaze: estado do clique e anel de progresso.",
   "main": "main.js",
+  "private": true,
   "scripts": {
     "start": "electron ."
   },
