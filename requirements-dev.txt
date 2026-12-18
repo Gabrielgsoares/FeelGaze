@@ -1,0 +1,3 @@
+# Só para rodar os testes automáticos (não precisa de câmera)
+numpy
+pytest
