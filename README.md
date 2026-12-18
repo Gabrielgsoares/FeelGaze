@@ -1,64 +1,118 @@
-# FeelGaze - Eye Tracking Assistivo
+# FeelGaze
 
-**FeelGaze** é um projeto de acessibilidade que permite o controle do computador através do movimento dos olhos e da boca, ideal para pessoas com limitações motoras severas.
+**Controle o computador com os olhos e a boca, sem usar as mãos.**
 
-## 🚀 Funcionalidades
+O FeelGaze é uma tecnologia assistiva para pessoas com limitações motoras severas. Ele usa apenas a webcam do computador: o movimento dos olhos move o cursor, e abrir a boca liga ou desliga o clique.
 
-- Rastreamento do rosto e dos olhos usando MediaPipe
-- Detecção da boca aberta para ativar/desativar o clique assistido
-- Cursor do mouse controlado pelos olhos
-- Clique automático por fixação visual
-- Interface de configurações acessível com o olhar
-- Preferências de sensibilidade e tempo de clique salvas automaticamente (`settings/config.json`)
+> Projeto criado como Trabalho de Conclusão de Curso (TCC) e apresentado na FEMIC. Ainda em fase de testes.
 
-## 🛠️ Requisitos
+---
 
-- Python 3.10 ou superior
-- macOS (por enquanto, o executável para Mac está com limitações técnicas devido ao uso do MediaPipe)
+## Como funciona
 
-## 📦 Instalação e execução
+| Ação do usuário | O que acontece |
+|---|---|
+| Mover os olhos | O cursor do mouse acompanha o movimento |
+| Abrir a boca | Liga ou desliga o clique automático |
+| Parar o olhar em um ponto | Depois do tempo de fixação, o FeelGaze clica ali |
+| Olhar para o canto superior direito por 3 segundos | Abre a janela de ajustes (com o clique ligado) |
+| Apertar `q` na janela da câmera | Fecha o programa |
 
-1. Clone o repositório:
+Um pequeno aviso no canto da tela mostra se o clique está **ATIVADO** ou **DESATIVADO**.
+
+Na janela de ajustes dá para mudar:
+
+- **Sensibilidade**: quanto o cursor anda para cada movimento dos olhos.
+- **Tempo de fixação**: quanto tempo é preciso olhar para um ponto até o clique acontecer.
+
+As preferências ficam salvas em `settings/config.json`.
+
+## Tecnologias
+
+- **Python**: lógica principal
+- **MediaPipe Face Mesh**: encontra o rosto, os olhos e a boca na imagem da câmera
+- **OpenCV**: lê a webcam
+- **PyAutoGUI**: move o cursor e clica
+- **PyQt5**: janela de ajustes e indicador de progresso
+- **Electron**: aviso na tela mostrando se o clique está ligado
+
+## Requisitos
+
+- macOS (por enquanto só funciona no Mac)
+- Python 3.10 ou mais novo
+- Node.js 18 ou mais novo (para o aviso na tela)
+- Uma webcam
+
+## Instalação
+
+1. Baixe o projeto:
+
+   ```bash
+   git clone https://github.com/Gabrielgsoares/FeelGaze.git
+   cd FeelGaze
+   ```
+
+2. Crie e ative um ambiente virtual do Python:
+
+   ```bash
+   python3 -m venv venv
+   source venv/bin/activate
+   ```
+
+3. Instale as dependências do Python:
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. Instale as dependências do aviso na tela (Electron):
+
+   ```bash
+   cd overlay
+   npm install
+   cd ..
+   ```
+
+## Como usar
+
 ```bash
-git clone https://github.com/seu-usuario/FeelGaze.git
-cd FeelGaze
+python src/tracking.py
 ```
 
-2. Crie um ambiente virtual:
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
+Na primeira vez, o macOS vai pedir duas permissões para o Terminal (ou para o programa que você usa para rodar o código). Libere as duas em **Ajustes do Sistema → Privacidade e Segurança**:
 
-3. Instale as dependências:
-```bash
-pip install -r requirements.txt
-```
+- **Câmera**: para ver o seu rosto.
+- **Acessibilidade**: para mover o cursor e clicar.
 
-4. Execute o sistema:
-```bash
-python tracking.py
-```
-
-## 📁 Estrutura do Projeto
+## Estrutura do projeto
 
 ```
 FeelGaze/
-├── tracking.py              # Código principal de rastreamento
-├── settings_window.py       # Interface gráfica de configurações
-├── menu_indicator.py        # Barra visual de carregamento
-├── settings/
-│   └── config.json          # Arquivo com preferências do usuário
-├── requirements.txt
+├── src/
+│   ├── tracking.py          # Programa principal: câmera, olhos, boca e clique
+│   ├── settings_window.py   # Janela de ajustes (sensibilidade e tempo de fixação)
+│   └── menu_indicator.py    # Círculo de progresso ao abrir os ajustes
+├── overlay/                 # Aviso na tela "Clique ATIVADO/DESATIVADO" (Electron)
+│   ├── main.js
+│   ├── index.html
+│   └── package.json
+├── settings/                # Preferências do usuário (criadas ao usar o programa)
+├── requirements.txt         # Dependências do Python
 └── README.md
 ```
 
-## 📌 Observações
+## Limitações conhecidas
 
-- O projeto ainda está em fase de testes.
-- O empacotamento para Mac (.app) enfrenta limitações por conta do MediaPipe.
-- Funciona perfeitamente ao rodar diretamente com Python.
+- O cursor segue a posição do olho na imagem da câmera, por isso movimentos da cabeça também mexem o cursor. Uma etapa de calibração está planejada.
+- Ainda não existe um aplicativo `.app` para Mac: o empacotamento esbarra em limitações do MediaPipe. Por enquanto, o FeelGaze roda direto pelo Python.
+- Só foi testado no macOS.
 
-## ✨ Desenvolvido por
+## Próximos passos
 
-Gabriel Gonçalves Soares
+- [ ] Calibração do olhar
+- [ ] Aplicativo para Mac (`.app`)
+- [ ] Suporte a Windows
+
+## Autor
+
+**Gabriel Gonçalves Soares**
