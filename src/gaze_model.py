@@ -1,8 +1,16 @@
 """Calibração: aprende como transformar a posição dos olhos em um ponto na tela.
 
 Durante a calibração a pessoa olha para pontos conhecidos da tela. Guardamos
-as medidas dos olhos em cada ponto e ajustamos uma função (polinômio de grau 2)
-que leva das medidas para as coordenadas da tela.
+as medidas dos olhos em cada ponto e ajustamos uma função que leva das medidas
+para as coordenadas da tela.
+
+Cuidados para o cursor nunca andar ao contrário:
+- Sabemos a direção certa: olhar (ou virar a cabeça) para a direita aumenta a
+  medida horizontal, e para baixo aumenta a vertical. Se a calibração aprender
+  o contrário, ela foi ruim e pedimos para calibrar de novo.
+- Uma curva (grau 2) só é usada se continuar na direção certa em toda a área
+  calibrada; senão usamos uma função reta (grau 1).
+- Fora da área calibrada, as medidas são limitadas, para a curva não "voltar".
 """
 
 import json
@@ -20,9 +28,37 @@ def calibration_targets(screen_w, screen_h, margin=0.08):
     return [(xs[i] * screen_w, ys[j] * screen_h) for i, j in order]
 
 
-def _design(feats):
+MODEL_VERSION = 2
+EXTRAPOLATION_MARGIN = 0.5  # quanto além da área calibrada ainda seguimos o movimento
+
+
+class CalibrationError(ValueError):
+    """Calibração que não deu certo, com uma mensagem para a pessoa."""
+
+
+def _design(feats, degree=2):
     x, y = feats[:, 0], feats[:, 1]
-    return np.column_stack([np.ones_like(x), x, y, x * x, x * y, y * y])
+    cols = [np.ones_like(x), x, y]
+    if degree == 2:
+        cols += [x * x, x * y, y * y]
+    return np.column_stack(cols)
+
+
+def _solve(feats_std, goal, degree, ridge):
+    X = _design(feats_std, degree)
+    reg = ridge * len(X) * np.eye(X.shape[1])
+    reg[0, 0] = 0  # não penaliza o termo constante
+    return np.linalg.solve(X.T @ X + reg, X.T @ goal)
+
+
+def _goes_right_direction(coef, degree, lo, hi, steps=15):
+    """Confere, numa grade sobre a área calibrada, que x cresce com h e y cresce com v."""
+    gx, gy = np.meshgrid(np.linspace(lo[0], hi[0], steps), np.linspace(lo[1], hi[1], steps))
+    grid = np.column_stack([gx.ravel(), gy.ravel()])
+    eps = 1e-3
+    dx = (_design(grid + [eps, 0], degree) @ coef - _design(grid - [eps, 0], degree) @ coef)[:, 0]
+    dy = (_design(grid + [0, eps], degree) @ coef - _design(grid - [0, eps], degree) @ coef)[:, 1]
+    return bool(np.all(dx > 0) and np.all(dy > 0))
 
 
 def robust_samples(samples):
@@ -35,33 +71,55 @@ def robust_samples(samples):
 
 
 class GazeModel:
-    def __init__(self, mean, std, coef, screen_size, error_px=None):
+    def __init__(self, mean, std, coef, screen_size, error_px=None, degree=2, lo=None, hi=None):
         self.mean = np.asarray(mean, dtype=float)
         self.std = np.asarray(std, dtype=float)
         self.coef = np.asarray(coef, dtype=float)
         self.screen_size = tuple(screen_size)
         self.error_px = error_px
+        self.degree = degree
+        # Limites das medidas (já padronizadas) que o modelo aceita
+        self.lo = None if lo is None else np.asarray(lo, dtype=float)
+        self.hi = None if hi is None else np.asarray(hi, dtype=float)
 
     @classmethod
-    def fit(cls, samples_per_target, targets, screen_size, ridge=1e-3):
-        """samples_per_target: lista (uma por ponto) de listas de medidas [h, v]."""
+    def fit(cls, samples_per_target, targets, screen_size, ridge=1e-3, min_span=0.0):
+        """samples_per_target: lista (uma por ponto) de listas de medidas [h, v].
+
+        min_span: o quanto as medidas precisam variar entre os pontos (em cada
+        direção). Se variarem menos, o cursor ficaria sensível demais.
+        """
         if len(samples_per_target) != len(targets):
             raise ValueError("Precisa de uma lista de medidas para cada ponto")
         cleaned = [robust_samples(s) for s in samples_per_target if len(s) > 0]
         if len(cleaned) < 5 or len(cleaned) != len(targets):
-            raise ValueError("Poucas medidas: tente calibrar de novo")
+            raise CalibrationError("Poucas medidas: verifique se seu rosto aparece bem na câmera.")
         feats = np.vstack(cleaned)
         goal = np.vstack([np.tile(t, (len(s), 1)) for s, t in zip(cleaned, targets)])
+
+        raw_medians = np.array([np.median(s, axis=0) for s in cleaned])
+        raw_span = raw_medians.max(axis=0) - raw_medians.min(axis=0)
+        if np.any(raw_span < min_span):
+            raise CalibrationError("O movimento foi pequeno demais e o cursor ficaria muito sensível.")
 
         mean = feats.mean(axis=0)
         std = feats.std(axis=0)
         std[std < 1e-9] = 1.0
-        X = _design((feats - mean) / std)
-        reg = ridge * np.eye(X.shape[1])
-        reg[0, 0] = 0  # não penaliza o termo constante
-        coef = np.linalg.solve(X.T @ X + reg, X.T @ goal)
+        feats_std = (feats - mean) / std
 
-        model = cls(mean, std, coef, screen_size)
+        medians_std = np.array([(np.median(s, axis=0) - mean) / std for s in cleaned])
+        span = medians_std.max(axis=0) - medians_std.min(axis=0)
+        lo = medians_std.min(axis=0) - EXTRAPOLATION_MARGIN * span
+        hi = medians_std.max(axis=0) + EXTRAPOLATION_MARGIN * span
+
+        for degree in (2, 1):
+            coef = _solve(feats_std, goal, degree, ridge)
+            if _goes_right_direction(coef, degree, lo, hi):
+                break
+        else:
+            raise CalibrationError("O movimento não ficou claro: mexa mais durante os pontos.")
+
+        model = cls(mean, std, coef, screen_size, degree=degree, lo=lo, hi=hi)
         medians = np.array([np.median(s, axis=0) for s in cleaned])
         predicted = np.array([model.predict(m) for m in medians])
         model.error_px = float(np.sqrt(np.mean(np.sum((predicted - np.asarray(targets)) ** 2, axis=1))))
@@ -69,7 +127,9 @@ class GazeModel:
 
     def predict(self, feature):
         f = (np.asarray(feature, dtype=float).reshape(1, 2) - self.mean) / self.std
-        return (_design(f) @ self.coef)[0]
+        if self.lo is not None:
+            f = np.clip(f, self.lo, self.hi)
+        return (_design(f, self.degree) @ self.coef)[0]
 
     def quality(self):
         """'boa', 'razoável' ou 'ruim', comparando o erro com o tamanho da tela."""
@@ -88,11 +148,17 @@ class GazeModel:
             "coef": self.coef.tolist(),
             "screen_size": list(self.screen_size),
             "error_px": self.error_px,
+            "degree": self.degree,
+            "lo": self.lo.tolist(),
+            "hi": self.hi.tolist(),
+            "version": MODEL_VERSION,
         }
 
     @classmethod
     def from_dict(cls, d):
-        return cls(d["mean"], d["std"], d["coef"], d["screen_size"], d.get("error_px"))
+        if d.get("version") != MODEL_VERSION:
+            raise ValueError("Calibração de uma versão antiga")
+        return cls(d["mean"], d["std"], d["coef"], d["screen_size"], d.get("error_px"), d["degree"], d["lo"], d["hi"])
 
 
 def load_model(mode, screen_size, path=CALIBRATION_PATH):

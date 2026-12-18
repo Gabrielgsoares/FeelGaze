@@ -19,6 +19,8 @@ NUMERIC_FIELDS = {
     "dwell_time": {"default": 1.2, "min": 0.5, "max": 3.0, "step": 0.1},
     # Quanto (em pixels) o cursor pode tremer sem cancelar o clique.
     "dwell_radius": {"default": 60, "min": 30, "max": 150, "step": 10},
+    # 1 = precisa mexer mais (cursor calmo), 5 = mexe pouco e o cursor anda muito.
+    "cursor_speed": {"default": 3, "min": 1, "max": 5, "step": 1},
     # 1 = cursor rápido e mais tremido, 5 = cursor lento e bem estável.
     "smoothing": {"default": 3, "min": 1, "max": 5, "step": 1},
     # 1 = precisa abrir bem a boca, 5 = basta abrir um pouco.
@@ -35,6 +37,9 @@ DEFAULTS = {
 
 # Quanto a boca precisa abrir (abertura / largura) para cada nível de sensibilidade.
 MOUTH_THRESHOLDS = {1: 0.55, 2: 0.45, 3: 0.35, 4: 0.28, 5: 0.22}
+
+# Quanto o cursor se afasta do centro da tela para cada nível de velocidade.
+CURSOR_GAINS = {1: 0.6, 2: 0.8, 3: 1.0, 4: 1.2, 5: 1.4}
 
 # Parâmetros do filtro do cursor para cada nível de suavidade.
 SMOOTHING_PRESETS = {
@@ -112,3 +117,7 @@ def mouth_threshold(cfg):
 
 def smoothing_params(cfg):
     return SMOOTHING_PRESETS[cfg["smoothing"]]
+
+
+def cursor_gain(cfg):
+    return CURSOR_GAINS[cfg["cursor_speed"]]

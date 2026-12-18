@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 from face_geometry import features_for_mode, is_blinking
-from gaze_model import CalibrationSequence, GazeModel, calibration_targets
+from gaze_model import CalibrationError, CalibrationSequence, GazeModel, calibration_targets
 from ui_text import draw_texts
 
 WINDOW = "FeelGaze - Calibracao"
@@ -15,6 +15,7 @@ WHITE = (255, 255, 255)
 GRAY = (190, 190, 190)
 ACCENT = (255, 170, 40)  # azul (BGR)
 WARN = (80, 200, 255)  # amarelo (BGR)
+HEAD_MIN_SPAN = 0.06
 
 INSTRUCTIONS = {
     "eyes": (
@@ -24,8 +25,8 @@ INSTRUCTIONS = {
     ),
     "head": (
         "Calibração da cabeça",
-        "Aponte o nariz para cada ponto azul até ele sumir,",
-        "como se o nariz fosse uma lanterna.",
+        "Aponte o nariz para cada ponto azul, como se fosse uma lanterna.",
+        "Mexa a cabeça de verdade, não só os olhos.",
     ),
 }
 
@@ -73,8 +74,11 @@ def run_calibration(cam, tracker, screen_size, mode):
     _open_window()
     try:
         _intro(cam, tracker, w, h, title, line1, line2, start)
-        model = _collect(cam, tracker, w, h, mode, start)
-        _result(model, w, h)
+        try:
+            model, problem = _collect(cam, tracker, w, h, mode, start), None
+        except CalibrationError as e:
+            model, problem = None, str(e)
+        _result(model, w, h, problem, mode)
         return model
     except Cancelled:
         return None
@@ -146,17 +150,22 @@ def _collect(cam, tracker, w, h, mode, start):
         cv2.circle(canvas, center, 3, WHITE, -1, cv2.LINE_AA)
         _show(canvas)
 
-    try:
-        return GazeModel.fit(seq.samples, targets, (w, h))
-    except ValueError:
-        return None
+    # No modo cabeça a pessoa precisa virar a cabeça de verdade (uns 4 graus para
+    # cada lado, no mínimo). Se só mexer os olhos, o cursor ficaria sensível demais.
+    min_span = HEAD_MIN_SPAN if mode == "head" else 0.0
+    return GazeModel.fit(seq.samples, targets, (w, h), min_span=min_span)
 
 
-def _result(model, w, h):
+def _result(model, w, h, problem, mode):
     if model is None:
+        tip = "Na calibração da cabeça, mexa a cabeça (não só os olhos) até cada ponto." if mode == "head" else (
+            "Olhe direto para cada ponto, com o rosto bem iluminado."
+        )
         texts = [
-            ("Não deu certo desta vez", (w // 2, h // 2 - 60), 44, WARN, "center"),
-            ("Verifique se seu rosto aparece bem na câmera e tente de novo (tecla C).", (w // 2, h // 2 + 10), 28, GRAY, "center"),
+            ("Não deu certo desta vez", (w // 2, h // 2 - 100), 44, WARN, "center"),
+            (problem or "", (w // 2, h // 2 - 20), 28, GRAY, "center"),
+            (tip, (w // 2, h // 2 + 20), 28, GRAY, "center"),
+            ("Tente de novo com a tecla C (ou Calibrar de novo nos ajustes).", (w // 2, h // 2 + 60), 28, GRAY, "center"),
         ]
     else:
         quality = model.quality()
@@ -170,7 +179,7 @@ def _result(model, w, h):
                 (w // 2, h // 2 + 60), 26, GRAY, "center",
             ))
     canvas = _background(w, h, texts)
-    end = time.monotonic() + 2.5
+    end = time.monotonic() + (2.5 if model is not None else 6.0)
     while time.monotonic() < end:
         cv2.imshow(WINDOW, canvas)
         if cv2.waitKey(30) & 0xFF in (27, 13, 32):

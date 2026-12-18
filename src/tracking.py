@@ -17,7 +17,7 @@ import cv2
 import pyautogui
 
 from calibration_ui import run_calibration
-from config import load_config, mouth_threshold, smoothing_params
+from config import cursor_gain, load_config, mouth_threshold, smoothing_params
 from face_geometry import EYES, features_for_mode, is_blinking, mouth_open_ratio
 from face_tracker import FaceTracker
 from filters import PointFilter
@@ -167,9 +167,15 @@ class FeelGaze:
                 event = "toggle"
                 self.dwell.reset()
 
-            blinking = is_blinking(pts)
+            # Piscar só atrapalha o modo olhos. No modo cabeça, virar a cabeça para
+            # cima deixa os olhos "meio fechados" na câmera e travava o cursor.
+            blinking = self.cfg["mode"] == "eyes" and is_blinking(pts)
             if not self.paused and self.model is not None and not blinking:
                 x, y = self.model.predict(features_for_mode(pts, self.cfg["mode"]))
+                # Velocidade do cursor: aproxima ou afasta do centro da tela.
+                gain = cursor_gain(self.cfg)
+                x = self.screen[0] / 2 + (x - self.screen[0] / 2) * gain
+                y = self.screen[1] / 2 + (y - self.screen[1] / 2) * gain
                 x = min(max(x, 0), self.screen[0] - 1)
                 y = min(max(y, 0), self.screen[1] - 1)
                 self.cursor = self.filter(now, (x, y))

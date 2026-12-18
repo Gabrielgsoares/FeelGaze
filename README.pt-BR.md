@@ -29,7 +29,7 @@ Um aviso no canto da tela mostra se o clique está **ATIVADO** ou **DESATIVADO**
 ### Modos: olhos ou cabeça
 
 - **Olhos** (padrão): o cursor segue o olhar. Mede a posição da íris em relação aos cantos do olho, então mexer a cabeça de lado não tira o cursor do lugar.
-- **Cabeça**: o cursor segue para onde o nariz aponta. É mais estável e bom para quem consegue mexer um pouco a cabeça.
+- **Cabeça**: o cursor segue para onde o nariz aponta. É mais estável e bom para quem consegue mexer um pouco a cabeça. Na calibração, vire a cabeça de verdade até cada ponto (não só os olhos).
 
 Cada modo tem sua própria calibração.
 
@@ -48,6 +48,7 @@ As teclas são para quem ajuda a pessoa usuária. Quem usa só o olhar pode faze
 Botões grandes, pensados para clicar com o olhar:
 
 - **Olhos ou Cabeça**: como controlar o cursor.
+- **Velocidade do cursor**: mais baixo pede movimentos maiores e deixa o cursor mais calmo.
 - **Tempo para clicar**: quanto tempo olhando parado até o clique.
 - **Tolerância do clique**: quanto o cursor pode tremer sem cancelar o clique.
 - **Suavidade do cursor**: mais suave fica mais estável, porém mais lento.

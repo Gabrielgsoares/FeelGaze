@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from gaze_model import CalibrationSequence, GazeModel, calibration_targets, load_model, robust_samples, save_model
+from gaze_model import CalibrationError, CalibrationSequence, GazeModel, calibration_targets, load_model, robust_samples, save_model
 
 SCREEN = (1440, 900)
 
@@ -70,9 +70,53 @@ def test_fit_needs_samples_for_every_point():
 def test_noisy_calibration_is_rated_bad():
     rng = np.random.default_rng(2)
     targets = calibration_targets(*SCREEN)
-    samples = [[[rng.normal(0.5, 0.05), rng.normal(0, 0.05)] for _ in range(30)] for _ in targets]
+    samples = inverse_samples(targets, rng, noise=0.02)
     model = GazeModel.fit(samples, targets, SCREEN)
-    assert model.quality() == "ruim"
+    assert model.quality() != "boa"
+
+
+def test_random_calibration_is_rejected():
+    """Medidas sem relação com os pontos: o cursor andaria ao contrário."""
+    rng = np.random.default_rng(2)
+    targets = calibration_targets(*SCREEN)
+    samples = [[[rng.normal(0.5, 0.05), rng.normal(0, 0.05)] for _ in range(30)] for _ in targets]
+    with pytest.raises(CalibrationError):
+        GazeModel.fit(samples, targets, SCREEN)
+
+
+def test_backwards_vertical_is_rejected():
+    """Se a calibração aprender "cabeça para cima = cursor para baixo", ela é recusada."""
+    rng = np.random.default_rng(4)
+    targets = calibration_targets(*SCREEN)
+    samples = inverse_samples(targets, rng)
+    flipped = [[[h, -v] for h, v in s] for s in samples]
+    with pytest.raises(CalibrationError):
+        GazeModel.fit(flipped, targets, SCREEN)
+
+
+def test_small_movement_is_rejected_when_min_span_is_set():
+    rng = np.random.default_rng(5)
+    targets = calibration_targets(*SCREEN)
+    samples = inverse_samples(targets, rng, noise=0.0005)  # vertical varia só ~0,09
+    GazeModel.fit(samples, targets, SCREEN, min_span=0.06)
+    with pytest.raises(CalibrationError):
+        GazeModel.fit(samples, targets, SCREEN, min_span=0.2)
+
+
+def test_never_moves_backwards_beyond_calibrated_area():
+    rng = np.random.default_rng(6)
+    targets = calibration_targets(*SCREEN)
+    model = GazeModel.fit(inverse_samples(targets, rng, noise=0.01), targets, SCREEN)
+    ys = [model.predict((0.5, v))[1] for v in np.linspace(-0.5, 0.5, 201)]
+    xs = [model.predict((h, 0.0))[0] for h in np.linspace(-0.5, 1.5, 201)]
+    assert np.all(np.diff(ys) >= -1e-6)
+    assert np.all(np.diff(xs) >= -1e-6)
+
+
+def test_old_calibration_file_needs_recalibration(tmp_path):
+    path = tmp_path / "calibration.json"
+    path.write_text('{"eyes": {"mean": [0, 0], "std": [1, 1], "coef": [[0, 0]], "screen_size": [1440, 900]}}')
+    assert load_model("eyes", SCREEN, path) is None
 
 
 def test_save_and_load(tmp_path):

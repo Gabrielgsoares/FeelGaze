@@ -29,7 +29,7 @@ A label in the corner of the screen shows whether clicking is **ON** or **OFF**,
 ### Modes: eyes or head
 
 - **Eyes** (default): the cursor follows your gaze. It measures the iris position relative to the eye corners, so moving your head sideways does not move the cursor.
-- **Head**: the cursor follows where your nose points. More stable, good for people who can move their head a little.
+- **Head**: the cursor follows where your nose points. More stable, good for people who can move their head a little. During calibration, actually turn your head toward each dot (not just your eyes).
 
 Each mode has its own calibration.
 
@@ -45,7 +45,7 @@ The keys are for a caregiver. A person using only their eyes can do everything f
 
 ### Settings window
 
-Large buttons, designed to be clicked with your eyes: eyes or head mode, dwell time, click tolerance, cursor smoothness, mouth sensitivity, sounds, **Calibrate again** and **Quit FeelGaze**.
+Large buttons, designed to be clicked with your eyes: eyes or head mode, cursor speed, dwell time, click tolerance, cursor smoothness, mouth sensitivity, sounds, **Calibrate again** and **Quit FeelGaze**.
 
 Preferences are saved in `settings/config.json` and the calibration in `settings/calibration.json`.
 

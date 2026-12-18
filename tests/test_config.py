@@ -56,3 +56,4 @@ def test_presets_exist_for_every_level():
         cfg = dict(config.DEFAULTS, smoothing=level, mouth_sensitivity=level)
         assert config.smoothing_params(cfg)["min_cutoff"] > 0
         assert 0 < config.mouth_threshold(cfg) < 1
+        assert config.cursor_gain(dict(config.DEFAULTS, cursor_speed=level)) > 0

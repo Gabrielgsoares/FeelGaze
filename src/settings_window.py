@@ -27,6 +27,7 @@ EXIT_RECALIBRATE = 3
 EXIT_QUIT = 4
 
 ROWS = [
+    ("cursor_speed", "Velocidade do cursor", "Mais baixo = precisa mexer mais, o cursor fica mais calmo"),
     ("dwell_time", "Tempo para clicar", "Quanto tempo olhando parado até clicar"),
     ("dwell_radius", "Tolerância do clique", "Quanto o cursor pode tremer sem cancelar o clique"),
     ("smoothing", "Suavidade do cursor", "Mais suave = mais estável, porém mais lento"),
@@ -40,7 +41,7 @@ QLabel#hint { color: #9aa3b5; font-size: 14px; }
 QLabel#value { font-size: 22px; font-weight: bold; min-width: 110px; }
 QPushButton {
     background: #343b4d; border: none; border-radius: 14px;
-    min-height: 64px; min-width: 64px; font-size: 22px; padding: 0 18px;
+    min-height: 56px; min-width: 64px; font-size: 22px; padding: 0 18px;
 }
 QPushButton:hover { background: #46506a; }
 QPushButton:checked { background: #2f7de1; }
@@ -75,7 +76,7 @@ class SettingsWindow(QWidget):
     def build(self):
         root = QVBoxLayout(self)
         root.setContentsMargins(32, 28, 32, 28)
-        root.setSpacing(18)
+        root.setSpacing(14)
 
         title = QLabel("Ajustes do FeelGaze")
         title.setObjectName("title")
@@ -97,7 +98,7 @@ class SettingsWindow(QWidget):
 
         grid = QGridLayout()
         grid.setHorizontalSpacing(16)
-        grid.setVerticalSpacing(14)
+        grid.setVerticalSpacing(10)
         for row, (key, name, hint) in enumerate(ROWS):
             text = QVBoxLayout()
             text.setSpacing(2)
