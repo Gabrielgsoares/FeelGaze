@@ -3,7 +3,10 @@ import json
 import os
 from PyQt5.QtWidgets import QApplication, QWidget, QLabel, QPushButton, QVBoxLayout, QHBoxLayout
 
-CONFIG_PATH = os.path.join("settings", "config.json")
+# Caminho calculado a partir da pasta deste arquivo (funciona de qualquer pasta)
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SETTINGS_DIR = os.path.join(ROOT_DIR, "settings")
+CONFIG_PATH = os.path.join(SETTINGS_DIR, "config.json")
 
 class SettingsWindow(QWidget):
     def __init__(self):
@@ -70,7 +73,7 @@ class SettingsWindow(QWidget):
         self.fix_label.setText(f"Fixação: {self.fixation_time:.1f}s")
 
     def save_and_close(self):
-        os.makedirs("settings", exist_ok=True)
+        os.makedirs(SETTINGS_DIR, exist_ok=True)
         with open(CONFIG_PATH, "w") as f:
             json.dump({
                 "sensitivity": self.sensitivity,

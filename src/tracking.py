@@ -10,9 +10,14 @@ import sys
 
 pyautogui.FAILSAFE = False
 # === Constantes de Caminhos ===
-CONFIG_PATH = os.path.join("settings", "config.json")
-CLICK_STATE_PATH = os.path.join("settings", "click_state.json")
-OVERLAY_DIR = os.path.join(os.getcwd(), "overlay-electron")
+# Os caminhos são calculados a partir da pasta deste arquivo, então o
+# programa funciona não importa de qual pasta ele for executado.
+SRC_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(SRC_DIR)
+SETTINGS_DIR = os.path.join(ROOT_DIR, "settings")
+CONFIG_PATH = os.path.join(SETTINGS_DIR, "config.json")
+CLICK_STATE_PATH = os.path.join(SETTINGS_DIR, "click_state.json")
+OVERLAY_DIR = os.path.join(ROOT_DIR, "overlay")
 
 # === Parâmetros Padrão ===
 DEFAULT_SENSITIVITY = 6.0
@@ -27,6 +32,7 @@ HISTORY_LENGTH = 10
 
 def save_click_state(state: bool):
     try:
+        os.makedirs(SETTINGS_DIR, exist_ok=True)
         with open(CLICK_STATE_PATH, 'w') as f:
             json.dump({"click_enabled": state}, f)
     except Exception as e:
@@ -59,10 +65,10 @@ def start_overlay():
         return None
 
 def open_settings_menu():
-    return subprocess.Popen([sys.executable, "settings_window.py"])
+    return subprocess.Popen([sys.executable, os.path.join(SRC_DIR, "settings_window.py")])
 
 def show_progress_indicator():
-    return subprocess.Popen([sys.executable, "menu_indicator.py"])
+    return subprocess.Popen([sys.executable, os.path.join(SRC_DIR, "menu_indicator.py")])
 
 def draw_landmark_points(frame, landmarks, indices, color, radius=6):
     points = []
